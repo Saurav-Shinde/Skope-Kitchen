@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import axios from 'axios'
 import Layout from '../components/Layout'
 import { authUtils } from '../utils/auth'
+import api from '../utils/api';
 
 const Login = () => {
   const navigate = useNavigate()
@@ -27,7 +27,7 @@ const Login = () => {
     setStatus({ type: '', message: '' })
 
     try {
-      const { data } = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/auth/login`, {
+      const { data } = await api.post('/api/auth/login', {
         email: formData.email,
         password: formData.password
       })
@@ -56,7 +56,7 @@ const Login = () => {
             <h2 className="text-2xl font-semibold text-gray-900">Partner's Login</h2>
           </div>
 
-          <div className="card bg-[url('../assets/Main-bg.png')] bg-cover bg-center bg-no-repeat">
+          <div className="card bg-[url('/assets/Main-bg.png')] bg-cover bg-center bg-no-repeat">
             <form onSubmit={handleSubmit} className="space-y-6">
               {status.message && (
                 <div
@@ -130,7 +130,7 @@ const Login = () => {
               >
                 {loading ? (
                   // NO animation during loading
-                  <span>Preparing UI...</span>
+                  <span>Please Wait...</span>
                 ) : (
                   // SLIDE-UP TEXT EFFECT
                   <span className="relative block overflow-hidden">

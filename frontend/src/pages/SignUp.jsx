@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import axios from 'axios'
 import Layout from '../components/Layout'
 import { authUtils } from '../utils/auth'
+import api from '../utils/api';
 
 const SignUp = () => {
   const navigate = useNavigate()
@@ -73,7 +73,7 @@ const SignUp = () => {
     setStatus({ type: '', message: '' })
 
     try {
-      const { data } = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/auth/signup`, {
+      const { data } = await api.post('/api/auth/signup', {
         name: formData.name,
         companyName: formData.companyName,
         email: formData.email,
@@ -102,7 +102,7 @@ const SignUp = () => {
             <h2 className="text-2xl font-semibold text-gray-900">Create Your Account</h2>
           </div>
 
-          <div className="bg-[url('../assets/Main-bg.png')] bg-cover bg-center bg-no-repeat card">
+          <div className=" bg-cover bg-[url('/assets/Main-bg.png')] bg-center bg-no-repeat card">
             <form onSubmit={handleSubmit} className="space-y-6">
               {status.message && (
                 <div
@@ -214,7 +214,7 @@ const SignUp = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="relative w-full inline-flex items-center justify-center btn-primary text-white bg-black hover:bg-black text-white disabled:opacity-50 disabled:cursor-not-allowed overflow-hidden group"
+                className="relative w-full inline-flex items-center justify-center btn-primary text-white bg-black hover:bg-black hover:text-white disabled:opacity-50 disabled:cursor-not-allowed overflow-hidden group"
               >
                 {loading ? (
                   // No animation while loading

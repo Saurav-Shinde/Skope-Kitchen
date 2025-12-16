@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
 import Layout from '../components/Layout'
 import { authUtils } from '../utils/auth'
+import api from '../utils/api';
 
 const EligibilityForm = () => {
   const navigate = useNavigate()
@@ -13,23 +13,27 @@ const EligibilityForm = () => {
     locationMapping: '',
     brandStrength: '',
     socialMediaEngagement: '',
-    dspRatings: '',
+    swiggyRating: '',
+    zomatoRating: '',
 
     // Operating
     bmDeliverySales: '',
     deliveryAOV: '',
     cogsAnalysis: '',
     dspRateType: '',
+    dspRatePercent: '',
     wastageRisk: '',
     numberOfMenuItems: '',
     packagingType: '',
-    menuSupplyChainComplexity: '',
+    menuSupplyChainComplexity: [],
     launchCapex: '',
+    launchCapexPieces: '',
     smallwaresNeeded: '',
+    smallwaresCost: '',
 
     // Expansion
-    activationOpportunities: '',
-    domesticOpportunities: '',
+    activationOpportunities: [],
+    domesticOpportunities: [],
     dspMarketingCommitment: '',
 
     // Special Conditions
@@ -41,10 +45,8 @@ const EligibilityForm = () => {
     launchTravelCosts: '',
     specialReportingIntegrations: '',
     equipmentAvailability: '',
-
-    // Additional Considerations
-    skopePartnerRelationships: '',
-    sublicensingPotential: ''
+    // Meta
+    howDidYouHear: ''
   })
 
   const [errors, setErrors] = useState({})
@@ -67,6 +69,34 @@ const EligibilityForm = () => {
     }
   }
 
+  const handleCheckboxChange = (name, option) => {
+    setFormData(prev => {
+      const current = Array.isArray(prev[name]) ? prev[name] : []
+      const exists = current.includes(option)
+
+      // exclusive "None of the above" handling
+      if (option === 'None of the above') {
+        const updated = exists ? [] : ['None of the above']
+        return { ...prev, [name]: updated }
+      }
+
+      // if selecting a regular option, remove "None of the above" if present
+      const filtered = current.filter(item => item !== 'None of the above')
+      const updated = exists
+        ? filtered.filter(item => item !== option)
+        : [...filtered, option]
+
+      return { ...prev, [name]: updated }
+    })
+
+    if (errors[name]) {
+      setErrors(prev => ({
+        ...prev,
+        [name]: ''
+      }))
+    }
+  }
+
   const validate = () => {
     const newErrors = {}
 
@@ -74,21 +104,20 @@ const EligibilityForm = () => {
     if (!formData.brandName.trim()) {
       newErrors.brandName = 'Brand name is required'
     }
-    if (!formData.locationMapping.trim()) {
-      newErrors.locationMapping = 'Please describe B&M locations vs kitchens'
-    }
-    if (!formData.brandStrength.trim()) {
-      newErrors.brandStrength = 'Please describe brand strength'
+    // Location mapping is optional
+    if (!formData.brandStrength) {
+      newErrors.brandStrength = 'Please select brand strength'
     }
     if (!formData.socialMediaEngagement.trim()) {
       newErrors.socialMediaEngagement = 'Please describe social media engagement'
     }
-    if (!formData.dspRatings.trim()) {
-      newErrors.dspRatings = 'Average DSP ratings are required'
+    if (!formData.swiggyRating && !formData.zomatoRating) {
+      newErrors.swiggyRating = 'Enter at least one DSP rating (Swiggy or Zomato)'
+      newErrors.zomatoRating = 'Enter at least one DSP rating (Swiggy or Zomato)'
     }
 
     // Operating
-    if (!formData.bmDeliverySales) {
+    if (!formData.bmDeliverySales || !formData.bmDeliverySales.trim()) {
       newErrors.bmDeliverySales = 'B&M delivery sales per storefront per day are required'
     }
     if (!formData.deliveryAOV) {
@@ -100,6 +129,9 @@ const EligibilityForm = () => {
     if (!formData.dspRateType) {
       newErrors.dspRateType = 'Please specify DSP rate type'
     }
+    if ((formData.dspRateType === 'exclusive' || formData.dspRateType === 'nonExclusive') && !formData.dspRatePercent) {
+      newErrors.dspRatePercent = 'Please enter the DSP rate percentage'
+    }
     if (!formData.wastageRisk) {
       newErrors.wastageRisk = 'Please select wastage risk level'
     }
@@ -109,13 +141,27 @@ const EligibilityForm = () => {
     if (!formData.packagingType) {
       newErrors.packagingType = 'Please select packaging type'
     }
+    if (!formData.menuSupplyChainComplexity || formData.menuSupplyChainComplexity.length === 0) {
+      newErrors.menuSupplyChainComplexity = 'Please select at least one menu/supply chain complexity'
+    }
+    if (formData.launchCapex !== 'yes' && formData.launchCapex !== 'no') {
+      newErrors.launchCapex = 'Please specify if additional kitchen equipment is needed'
+    }
+    if (formData.launchCapex === 'yes') {
+      if (formData.launchCapexPieces === '' || formData.launchCapexPieces == null) {
+        newErrors.launchCapexPieces = 'Please select number of pieces required'
+      }
+    }
+    if (!formData.smallwaresCost.trim()) {
+      newErrors.smallwaresCost = 'Please provide smallwares cost'
+    }
 
     // Expansion
-    if (!formData.activationOpportunities.trim()) {
-      newErrors.activationOpportunities = 'Please describe activation opportunities'
+    if (!formData.activationOpportunities || formData.activationOpportunities.length === 0) {
+      newErrors.activationOpportunities = 'Please select at least one activation opportunity'
     }
-    if (!formData.domesticOpportunities.trim()) {
-      newErrors.domesticOpportunities = 'Please describe domestic / international opportunities'
+    if (!formData.domesticOpportunities || formData.domesticOpportunities.length === 0) {
+      newErrors.domesticOpportunities = 'Please select at least one domestic/international opportunity'
     }
     if (!formData.dspMarketingCommitment.trim()) {
       newErrors.dspMarketingCommitment = 'Please describe DSP marketing commitment'
@@ -125,19 +171,33 @@ const EligibilityForm = () => {
     if (!formData.retrofittingNeeded) {
       newErrors.retrofittingNeeded = 'Please specify whether retrofits are needed'
     }
+    if (!formData.additionalSpaceRequired) {
+      newErrors.additionalSpaceRequired = 'Please specify if additional space/storage is needed'
+    }
+    if (!formData.procurementSuppliers) {
+      newErrors.procurementSuppliers = 'Please specify if procurement/suppliers are needed'
+    }
     if (!formData.multipleDeliveries) {
       newErrors.multipleDeliveries = 'Please specify if multiple deliveries per day are needed'
+    }
+    if (!formData.additionalTrainingTravel) {
+      newErrors.additionalTrainingTravel = 'Please specify if additional training/travel is required'
+    }
+    if (!formData.launchTravelCosts) {
+      newErrors.launchTravelCosts = 'Please specify if brand representatives will come for training'
+    }
+    if (!formData.specialReportingIntegrations) {
+      newErrors.specialReportingIntegrations = 'Please specify if special reporting/integrations are needed'
     }
     if (!formData.equipmentAvailability.trim()) {
       newErrors.equipmentAvailability = 'Please describe equipment availability / purchase needs'
     }
 
-    // Additional Considerations
-    if (!formData.skopePartnerRelationships.trim()) {
-      newErrors.skopePartnerRelationships = 'Please describe SKOPE partner relationships'
-    }
-    if (!formData.sublicensingPotential.trim()) {
-      newErrors.sublicensingPotential = 'Please describe sub-licensing potential'
+    // Sublicensing potential is optional
+
+    // Meta
+    if (!formData.howDidYouHear || !formData.howDidYouHear.trim()) {
+      newErrors.howDidYouHear = 'Please tell us how you heard about us'
     }
 
     setErrors(newErrors)
@@ -162,7 +222,7 @@ const EligibilityForm = () => {
     }
 
     try {
-      const response = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/eligibility`, payload)
+      const response = await api.post('/api/eligibility', payload)
 
       // Store score result, AI summary, and brand name from backend response
       try {
@@ -242,7 +302,7 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    Are the brand’s physical outlets too close to our kitchens? *
+                    Enter the locations of all outlets and your brand’s headquarters. *
                   </label>
                   <textarea
                     name="locationMapping"
@@ -250,7 +310,7 @@ const EligibilityForm = () => {
                     onChange={handleChange}
                     rows="3"
                     className={`input-field ${errors.locationMapping ? 'border-red-500' : ''}`}
-                    placeholder="Review/Mapping of B&Ms compared to kitchens in Ecosystem - A pre-requisite"
+                    placeholder="e.g., Banglore"
                   />
                   {errors.locationMapping && (
                     <p className="mt-1 text-sm text-red-600">{errors.locationMapping}</p>
@@ -259,16 +319,20 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                  How many outlets does your brand have? *
+                  How would you classify your brand's market reach? *
                   </label>
-                  <textarea
+                  <select
                     name="brandStrength"
                     value={formData.brandStrength}
                     onChange={handleChange}
-                    rows="3"
                     className={`input-field ${errors.brandStrength ? 'border-red-500' : ''}`}
-                    placeholder="Brand Status by Market, #LOC penetration (by brand category)"
-                  />
+                  >
+                    <option value="">Select</option>
+                    <option value="new concept">New Concept</option>
+                    <option value="local">Local</option>
+                    <option value="national">National</option>
+                    <option value="international">International</option>
+                  </select>
                   {errors.brandStrength && (
                     <p className="mt-1 text-sm text-red-600">{errors.brandStrength}</p>
                   )}
@@ -276,36 +340,66 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    How active is the brand on Social Media? *
+                    How large is your brand's reach on social media platforms? *
                   </label>
-                  <textarea
+                  <input
+                    type="text"
                     name="socialMediaEngagement"
                     value={formData.socialMediaEngagement}
                     onChange={handleChange}
-                    rows="3"
                     className={`input-field ${errors.socialMediaEngagement ? 'border-red-500' : ''}`}
-                    placeholder="Combined Social Media Presence (FB, INST, +), Ability to Cross Market, Contractual Commitment, Engagement, Content creation, Active on paid media, local pages."
+                    placeholder="e.g., 15000 followers, 25k followers (combined facebook + instagram + ..)"
                   />
                   {errors.socialMediaEngagement && (
                     <p className="mt-1 text-sm text-red-600">{errors.socialMediaEngagement}</p>
                   )}
                 </div>
 
-                <div>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                  What are the average Delivery Apps ratings(DSP ratings)? *
+                    Mention your ratings of SWIGGY and ZOMATO? *
                   </label>
-                  <input
-                    type="text"
-                    name="dspRatings"
-                    value={formData.dspRatings}
-                    onChange={handleChange}
-                    className={`input-field ${errors.dspRatings ? 'border-red-500' : ''}`}
-                    placeholder="e.g., 4.3 on Swiggy, 4.1 on Zomato"
-                  />
-                  {errors.dspRatings && (
-                    <p className="mt-1 text-sm text-red-600">{errors.dspRatings}</p>
-                  )}
+                    <label className="block text-sm font-medium text-gray-900 mb-2">
+                      Swiggy rating (e.g., 4.3)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="5"
+                      name="swiggyRating"
+                      value={formData.swiggyRating}
+                      onChange={handleChange}
+                      className={`input-field ${errors.swiggyRating ? 'border-red-500' : ''}`}
+                      placeholder="e.g., 4.3"
+                    />
+                    {errors.swiggyRating && (
+                      <p className="mt-1 text-sm text-red-600">{errors.swiggyRating}</p>
+                    )}
+                  </div>
+                  <div>
+                  <label className="block text-sm font-medium mb-[28px] text-gray-900 mb-2">
+                    
+                  </label>
+                    <label className="block text-sm font-medium text-gray-900 mb-2">
+                      Zomato rating (e.g., 4.1)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="5"
+                      name="zomatoRating"
+                      value={formData.zomatoRating}
+                      onChange={handleChange}
+                      className={`input-field ${errors.zomatoRating ? 'border-red-500' : ''}`}
+                      placeholder="e.g., 4.1"
+                    />
+                    {errors.zomatoRating && (
+                      <p className="mt-1 text-sm text-red-600">{errors.zomatoRating}</p>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -322,13 +416,12 @@ const EligibilityForm = () => {
                     How much does each outlet earn daily from delivery orders? *
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     name="bmDeliverySales"
                     value={formData.bmDeliverySales}
                     onChange={handleChange}
-                    min="0"
                     className={`input-field ${errors.bmDeliverySales ? 'border-red-500' : ''}`}
-                    placeholder="e.g., 15000"
+                    placeholder="e.g., 15000, 12 lac/month, 50000 per day"
                   />
                   {errors.bmDeliverySales && (
                     <p className="mt-1 text-sm text-red-600">{errors.bmDeliverySales}</p>
@@ -357,15 +450,15 @@ const EligibilityForm = () => {
               <div className="space-y-6 mt-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    What is the expected cost of making one order—including packaging? *
+                  What is your estimated food cost for your current menu?(COGS %) *
                   </label>
                   <textarea
                     name="cogsAnalysis"
                     value={formData.cogsAnalysis}
                     onChange={handleChange}
-                    rows="3"
+                    rows="1"
                     className={`input-field ${errors.cogsAnalysis ? 'border-red-500' : ''}`}
-                    placeholder="Summarize cost structure and margins"
+                    placeholder="e.g., 28%"
                   />
                   {errors.cogsAnalysis && (
                     <p className="mt-1 text-sm text-red-600">{errors.cogsAnalysis}</p>
@@ -374,7 +467,7 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                  Delivery App Commission Rates *
+                  What type of delivery app commission structure do you follow? *
                   </label>
                   <select
                     name="dspRateType"
@@ -383,18 +476,36 @@ const EligibilityForm = () => {
                     className={`input-field ${errors.dspRateType ? 'border-red-500' : ''}`}
                   >
                     <option value="">Select type</option>
-                    <option value="exclusive">Exclusive (no DSP rate caps)</option>
-                    <option value="nonExclusive">Non-Exclusive</option>
+                    <option value="exclusive">Exclusive (only on Swiggy or Zomato) </option>
+                    <option value="nonExclusive">Non-Exclusive (on both Swiggy and Zomato)</option>
                     <option value="mixed">Mixed / Market dependent</option>
                   </select>
                   {errors.dspRateType && (
                     <p className="mt-1 text-sm text-red-600">{errors.dspRateType}</p>
                   )}
+                  {(formData.dspRateType === 'exclusive' || formData.dspRateType === 'nonExclusive') && (
+                    <div className="mt-4">
+                      <label className="block text-sm font-medium text-gray-900 mb-2">
+                      What is your delivery app commission percentage? *
+                      </label>
+                      <input
+                        type="text"
+                        name="dspRatePercent"
+                        value={formData.dspRatePercent}
+                        onChange={handleChange}
+                        className={`input-field ${errors.dspRatePercent ? 'border-red-500' : ''}`}
+                        placeholder="e.g. 25%"
+                      />
+                      {errors.dspRatePercent && (
+                        <p className="mt-1 text-sm text-red-600">{errors.dspRatePercent}</p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    Wastage Risk (Shelf Life & Ingredients) *
+                  Wastage Risk (Shelf Life & Ingredients) *
                   </label>
                   <select
                     name="wastageRisk"
@@ -403,9 +514,10 @@ const EligibilityForm = () => {
                     className={`input-field ${errors.wastageRisk ? 'border-red-500' : ''}`}
                   >
                     <option value="">Select level</option>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
+                    <option value="lt3d">Under 3 days shelf life (&lt;3 days)</option>
+                    <option value="3to7d">3–7 days shelf life</option>
+                    <option value="7to30d">7 days to 1 month shelf life</option>
+                    <option value="1to3m">More than 1 months shelf life</option>
                   </select>
                   {errors.wastageRisk && (
                     <p className="mt-1 text-sm text-red-600">{errors.wastageRisk}</p>
@@ -442,9 +554,9 @@ const EligibilityForm = () => {
                       className={`input-field ${errors.packagingType ? 'border-red-500' : ''}`}
                     >
                       <option value="">Select packaging</option>
-                      <option value="branded">Branded Packaging Required</option>
-                      <option value="generic">Generic Packaging OK</option>
-                      <option value="mixed">Mix of Branded & Generic</option>
+                      <option value="branded">Branded Packaging</option>
+                      <option value="generic">Generic Packaging</option>
+                      <option value="mixed">Mixed Packaging</option>
                     </select>
                     {errors.packagingType && (
                       <p className="mt-1 text-sm text-red-600">{errors.packagingType}</p>
@@ -454,45 +566,108 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    Does your menu need extra staff, special ingredients, or minimum order sizes?
+                    Does your menu need extra staff, special ingredients, or minimum order sizes? *
                   </label>
-                  <textarea
-                    name="menuSupplyChainComplexity"
-                    value={formData.menuSupplyChainComplexity}
-                    onChange={handleChange}
-                    rows="3"
-                    className="input-field"
-                    placeholder="Additional labour, MOQs, special order items, etc."
-                  />
+                  <div className="space-y-2">
+                    {[
+                      'Need Extra Staff',
+                      'Special Ingredients',
+                      'Minimum Order Size',
+                      'None of the above',
+                    ].map(option => (
+                      <label key={option} className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          checked={formData.menuSupplyChainComplexity.includes(option)}
+                          onChange={() => handleCheckboxChange('menuSupplyChainComplexity', option)}
+                          disabled={
+                            option !== 'None of the above' &&
+                            formData.menuSupplyChainComplexity.includes('None of the above')
+                          }
+                          className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 disabled:opacity-60"
+                        />
+                        <span className="text-sm text-gray-900">{option}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {errors.menuSupplyChainComplexity && (
+                    <p className="mt-1 text-sm text-red-600">{errors.menuSupplyChainComplexity}</p>
+                  )}
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-900 mb-2">
-                    Do we need to buy additional kitchen equipment for your brand?
+                    Do we need to buy specialized kitchen equipment for your brand? *
                     </label>
-                    <textarea
-                      name="launchCapex"
-                      value={formData.launchCapex}
-                      onChange={handleChange}
-                      rows="3"
-                      className="input-field"
-                      placeholder="Required additional equipment and investment"
-                    />
+                    <div className="flex space-x-6">
+                      <label className="flex items-center space-x-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="launchCapex"
+                          value="no"
+                          checked={formData.launchCapex === 'no'}
+                          onChange={handleChange}
+                          className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300"
+                        />
+                        <span className="text-sm text-gray-900">No</span>
+                      </label>
+                      <label className="flex items-center space-x-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="launchCapex"
+                          value="yes"
+                          checked={formData.launchCapex === 'yes'}
+                          onChange={handleChange}
+                          className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300"
+                        />
+                        <span className="text-sm text-gray-900">Yes</span>
+                      </label>
+                    </div>
+                    {errors.launchCapex && (
+                      <p className="mt-1 text-sm text-red-600">{errors.launchCapex}</p>
+                    )}
+
+                    {formData.launchCapex === 'yes' && (
+                      <div className="mt-4">
+                        <label className="block text-sm font-medium text-gray-900 mb-2">
+                          Number of pieces required *
+                        </label>
+                        <select
+                          name="launchCapexPieces"
+                          value={formData.launchCapexPieces}
+                          onChange={handleChange}
+                          className={`input-field ${errors.launchCapexPieces ? 'border-red-500' : ''}`}
+                        >
+                          <option value="">Select</option>
+                          <option value="0">0 pieces</option>
+                          <option value="1">1 piece</option>
+                          <option value="2">2 pieces</option>
+                          <option value="3">3 pieces</option>
+                          <option value="4">4 or more pieces</option>
+                        </select>
+                        {errors.launchCapexPieces && (
+                          <p className="mt-1 text-sm text-red-600">{errors.launchCapexPieces}</p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-900 mb-2">
-                      Do we need extra utensils or tools that we don’t already have?
+                    What is the cost of additional smallwares required beyond current vessel use? *
                     </label>
-                    <textarea
-                      name="smallwaresNeeded"
-                      value={formData.smallwaresNeeded}
+                    <input
+                      type="text"
+                      name="smallwaresCost"
+                      value={formData.smallwaresCost}
                       onChange={handleChange}
-                      rows="3"
-                      className="input-field"
-                      placeholder="Additional smallwares outside current vessel use"
+                      className={`input-field ${errors.smallwaresCost ? 'border-red-500' : ''}`}
+                      placeholder="e.g., 5000, 12k, 30,000"
                     />
+                    {errors.smallwaresCost && (
+                      <p className="mt-1 text-sm text-red-600">{errors.smallwaresCost}</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -507,16 +682,26 @@ const EligibilityForm = () => {
               <div className="space-y-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    Activation Opportunities *
+                    Which of the following activation opportunities apply to your brand? (Select all that apply) *
                   </label>
-                  <textarea
-                    name="activationOpportunities"
-                    value={formData.activationOpportunities}
-                    onChange={handleChange}
-                    rows="3"
-                    className={`input-field ${errors.activationOpportunities ? 'border-red-500' : ''}`}
-                    placeholder="Turnover, part of a bigger partner group, white space, presence in market"
-                  />
+                  <div className="space-y-2">
+                    {[
+                      'Strong revenue/turnover potential',
+                      'Associated with a larger partner ecosystem',
+                      'White space / new market opportunity',
+                      'Active presence in current markets'
+                    ].map(option => (
+                      <label key={option} className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          checked={formData.activationOpportunities.includes(option)}
+                          onChange={() => handleCheckboxChange('activationOpportunities', option)}
+                          className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300"
+                        />
+                        <span className="text-sm text-gray-900">{option}</span>
+                      </label>
+                    ))}
+                  </div>
                   {errors.activationOpportunities && (
                     <p className="mt-1 text-sm text-red-600">{errors.activationOpportunities}</p>
                   )}
@@ -524,16 +709,26 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    Are they already in multiple cities or countries(Domestic / International Opportunities)? *
+                  Which of the following Domestic/International opportunities apply to your brand? (Select all that apply)? *
                   </label>
-                  <textarea
-                    name="domesticOpportunities"
-                    value={formData.domesticOpportunities}
-                    onChange={handleChange}
-                    rows="3"
-                    className={`input-field ${errors.domesticOpportunities ? 'border-red-500' : ''}`}
-                    placeholder="Existing international presence, available supply chain, marketing commitment, brand equity"
-                  />
+                  <div className="space-y-2">
+                    {[
+                      'Existing International Presence',
+                      'Available Supply Chain',
+                      'Marketing Commitment',
+                      'International Brand Equity'
+                    ].map(option => (
+                      <label key={option} className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          checked={formData.domesticOpportunities.includes(option)}
+                          onChange={() => handleCheckboxChange('domesticOpportunities', option)}
+                          className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300"
+                        />
+                        <span className="text-sm text-gray-900">{option}</span>
+                      </label>
+                    ))}
+                  </div>
                   {errors.domesticOpportunities && (
                     <p className="mt-1 text-sm text-red-600">{errors.domesticOpportunities}</p>
                   )}
@@ -541,15 +736,15 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    Delivery Apps Marketing Commitment *
+                  What is your monthly marketing budget for delivery apps? *
                   </label>
-                  <textarea
+                  <input
+                    type="text"
                     name="dspMarketingCommitment"
                     value={formData.dspMarketingCommitment}
                     onChange={handleChange}
-                    rows="3"
                     className={`input-field ${errors.dspMarketingCommitment ? 'border-red-500' : ''}`}
-                    placeholder="Marketing spend per location for launch (total of 3 months)"
+                    placeholder="e.g., 15000, 50k, 1.5 lac"
                   />
                   {errors.dspMarketingCommitment && (
                     <p className="mt-1 text-sm text-red-600">{errors.dspMarketingCommitment}</p>
@@ -600,7 +795,7 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-3">
-                    Additional Space / Storage Needed?
+                    Additional Space / Storage Needed? *
                   </label>
                   <div className="flex space-x-6">
                     <label className="flex items-center space-x-2 cursor-pointer">
@@ -626,11 +821,14 @@ const EligibilityForm = () => {
                       <span className="text-sm text-gray-900">Yes</span>
                     </label>
                   </div>
+                  {errors.additionalSpaceRequired && (
+                    <p className="mt-1 text-sm text-red-600">{errors.additionalSpaceRequired}</p>
+                  )}
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-3">
-                    Procurement / Suppliers Needed?
+                    Procurement / Suppliers Needed? *
                   </label>
                   <div className="flex space-x-6">
                     <label className="flex items-center space-x-2 cursor-pointer">
@@ -656,6 +854,9 @@ const EligibilityForm = () => {
                       <span className="text-sm text-gray-900">Yes</span>
                     </label>
                   </div>
+                  {errors.procurementSuppliers && (
+                    <p className="mt-1 text-sm text-red-600">{errors.procurementSuppliers}</p>
+                  )}
                 </div>
 
                 <div>
@@ -693,7 +894,7 @@ const EligibilityForm = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-3">
-                    Additional Training / Travel Required for Launch?
+                    Additional Training / Travel Required for Launch? *
                   </label>
                   <div className="flex space-x-6">
                     <label className="flex items-center space-x-2 cursor-pointer">
@@ -719,11 +920,14 @@ const EligibilityForm = () => {
                       <span className="text-sm text-gray-900">Yes</span>
                     </label>
                   </div>
+                  {errors.additionalTrainingTravel && (
+                    <p className="mt-1 text-sm text-red-600">{errors.additionalTrainingTravel}</p>
+                  )}
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-3">
-                    Will brand representatives come for training?
+                    Will brand representatives come for training? *
                   </label>
                   <div className="flex space-x-6">
                     <label className="flex items-center space-x-2 cursor-pointer">
@@ -749,11 +953,14 @@ const EligibilityForm = () => {
                       <span className="text-sm text-gray-900">Yes</span>
                     </label>
                   </div>
+                  {errors.launchTravelCosts && (
+                    <p className="mt-1 text-sm text-red-600">{errors.launchTravelCosts}</p>
+                  )}
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-3">
-                    Special Reporting / Integrations Needed?
+                    Special Reporting / Integrations Needed? *
                   </label>
                   <div className="flex space-x-6">
                     <label className="flex items-center space-x-2 cursor-pointer">
@@ -779,6 +986,9 @@ const EligibilityForm = () => {
                       <span className="text-sm text-gray-900">Yes</span>
                     </label>
                   </div>
+                  {errors.specialReportingIntegrations && (
+                    <p className="mt-1 text-sm text-red-600">{errors.specialReportingIntegrations}</p>
+                  )}
                 </div>
 
                 <div>
@@ -824,38 +1034,33 @@ const EligibilityForm = () => {
 
               <div className="space-y-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-900 mb-2">
-                    SKOPE Partner Relationships *
-                  </label>
-                  <textarea
-                    name="skopePartnerRelationships"
-                    value={formData.skopePartnerRelationships}
-                    onChange={handleChange}
-                    rows="3"
-                    className={`input-field ${errors.skopePartnerRelationships ? 'border-red-500' : ''}`}
-                    placeholder="Any existing internal executive relationships with this brand?"
-                  />
-                  {errors.skopePartnerRelationships && (
-                    <p className="mt-1 text-sm text-red-600">{errors.skopePartnerRelationships}</p>
-                  )}
+                <label className="block text-sm font-medium text-gray-900 mb-2">
+                  How did you hear about us? *
+                </label>
+
+                <select
+                  name="howDidYouHear"
+                  value={formData.howDidYouHear}
+                  onChange={handleChange}
+                  className={`input-field ${errors.howDidYouHear ? 'border-red-500' : ''}`}
+                >
+                  <option value="">Select an option</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="google">Google Search</option>
+                  <option value="friendReferral">Friend / Referral</option>
+                  <option value="socialMedia">Social Media</option>
+                  <option value="ads">Online Ads</option>
+                  <option value="event">Event / Workshop</option>
+                  <option value="partnership">Partner / Vendor Recommendation</option>
+                  <option value="other">Other</option>
+                </select>
+
+                {errors.howDidYouHear && (
+                  <p className="mt-1 text-sm text-red-600">{errors.howDidYouHear}</p>
+                 )}
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-900 mb-2">
-                  Can this brand be easily scaled to many kitchens using our supply chain?*
-                  </label>
-                  <textarea
-                    name="sublicensingPotential"
-                    value={formData.sublicensingPotential}
-                    onChange={handleChange}
-                    rows="3"
-                    className={`input-field ${errors.sublicensingPotential ? 'border-red-500' : ''}`}
-                    placeholder="Assess if the brand can hit VK criteria, simplify supply chain, and be sub-licensed"
-                  />
-                  {errors.sublicensingPotential && (
-                    <p className="mt-1 text-sm text-red-600">{errors.sublicensingPotential}</p>
-                  )}
-                </div>
+                
               </div>
             </div>
 

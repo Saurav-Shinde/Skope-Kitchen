@@ -1,45 +1,28 @@
 import Layout from '../components/Layout'
-import Arvind from '../../Assets/Arvind Krishnan_Light.png'
-import Shiva from '../../Assets/Shiva Kumar_Light.png'
-import Sanjuktha from '../../Assets/Sanjuktha Babu_Light.png'
-import SocialMedia from '../../Assets/Social Media.jpg'
-import DataAnalytics from '../../Assets/Data Analytics.jpg'
 
 const ContactUs = () => {
   const connectTeams = [
-    {
-      name: 'Arvind Krishnan',
-      role: 'CEO',
-      team: 'Management Team',
-      image: Arvind,
-      link: 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1-i2NOUVz8zB2gjMgYfNqOmCAJqYzdC5ElwpBV9UdEyLuDQr734EBa4bqWrcHJq6SegKNA0QAG'
-    },
+    
     {
       name: 'Shiva Kumar',
       role: 'Executive Chef',
       team: 'Culinary Team',
-      image: Shiva,
+      image: '/assets/Shiva-Kumar_Light.png',
       link: 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ2gOkj36Js9GK8IIG36DPWaSEviS7Km195Xuo-O4wI_9AOt6AleQuhJ2qogIEt3-eQEB0FRSFiI'
     },
     {
       name: 'Sanjuktha Babu',
       role: 'Customer Success Manager',
       team: 'Growth Team',
-      image: Sanjuktha,
+      image: '/assets/Sanjuktha-Babu_Light.png',
       link: 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ0sqwXdi-0lMbxcy9Rws29YWFm1fL3iGxKSdJZzE7aGoOpxBNoFWoVNOOyto2tPh7pEciz2FnD_'
     },
-    {
-      name: null,
-      role: null,
-      team: 'Marketing Team',
-      image: SocialMedia,
-      link: 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1PA5vKyr59DqPoqyzs28vkhPS4p_TUcAI7ANM9dNWuI8PLItKsNHeiCvvMNQkeJLJ_b4mvKgot'
-    },
+    
     {
       name: null,
       role: null,
       team: 'Data Analytics Team',
-      image: DataAnalytics,
+      image: '/assets/Data-Analytics.jpg',
       link: 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ13vng14mL6kgbPsGMVQybs2i-ftRiB9dkgrgqzv3AYGDe-CG9w8ClBeYubraom6uq90V_YlgAx'
     }
   ]
@@ -49,37 +32,37 @@ const ContactUs = () => {
       name: 'Shiva Kumar',
       role: 'Executive Chef',
       team: 'Culinary Team',
-      image: '../assets/Shiva Kumar.png'
+      image: '/assets/Shiva-Kumar.png'
     },
     {
       name: 'Sanjuktha Babu',
       role: 'Customer Success Manager',
       team: 'Growth Team',
-      image: '../assets/Sanjuktha Babu.png'
+      image: '/assets/Sanjuktha-Babu.png'
     },
     {
       name: 'Tom Mathew',
       role: 'Co-founder & COO',
       team: 'Management Team',
-      image: '../assets/Tom Mathew.png'
+      image: '/assets/Tom-Mathew.png'
     },
     {
       name: 'Meghna Raj',
       role: 'HR Generalist',
       team: 'HR Department',
-      image: '../assets/Meghna Raj.png'
+      image: '/assets/Meghna-Raj.png'
     },
     {
       name: 'Lukose Jacob',
       role: 'Data Analyst',
       team: 'Data Analyst Team',
-      image: '../assets/Lukose Jacob.jpg'
+      image: '/assets/Lukose-Jacob.png'
     },
     {
       name: 'Prabhavathi V',
       role: 'Junior Purchase Manager',
       team: 'Procurement Team',
-      image: '../assets/Prabhavathi V.png'
+      image: '/assets/Prabhavathi-V.png'
     }
   ]
 
@@ -133,28 +116,7 @@ const ContactUs = () => {
             )})}
           </div>
 
-          <div className="grid md:grid-cols-2 gap-6 max-w-4xl h-[40vh]  mx-auto">
-            {connectTeams.slice(3).map((team, index) => {
-              const useDarkText = team.team === 'Data Analytics Team'
-              const textColorClass = useDarkText ? 'text-gray-900' : 'text-white'
-              return (
-              <div
-                key={index + 3}
-                style={{backgroundImage: `url(${team.image})`}}
-                className="bg-cover bg-center bg-no-repeat from-blue-50 to-blue-100/30 flex flex-col justify-end rounded-xl p-6 shadow-md"
-              >
-                <p className={`text-sm font-semibold ${textColorClass} mb-6`}>{team.team}</p>
-                <a
-                  href={team.link || 'https://www.skopekitchens.com/schedule-a-call'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center bg-white text-black py-3 px-6 rounded-lg font-medium hover:bg-black hover:text-white transition-colors"
-                >
-                  Schedule Call
-                </a>
-              </div>
-            )})}
-          </div>
+          
         </section>
 
         {/* Our Teams Section */}

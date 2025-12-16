@@ -40,11 +40,17 @@ const Navigation = () => {
         <div className="flex justify-between items-center h-16">
           <Link to="/" className="flex items-center space-x-3">
             <div className="flex flex-col">
-              <img src="../assets/Logo-Dark.png" className="w-[180px]" alt="" />
+              <img src='/assets/Logo-Dark.png' className="w-[180px]" alt="" />
             </div>
           </Link>
 
           <div className="flex items-center space-x-6">
+          <Link
+              to="/shop"
+              className="text-sm text-gray-900 hover:text-gray-900 transition-colors"
+            >
+              Shop
+            </Link>
             <Link
               to="/contact-us"
               className="text-sm text-gray-900 hover:text-gray-900 transition-colors"

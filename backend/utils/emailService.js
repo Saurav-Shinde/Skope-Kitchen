@@ -1,93 +1,152 @@
-import nodemailer from 'nodemailer'
 import dotenv from 'dotenv'
 
 dotenv.config()
 
 const {
-  SMTP_HOST,
-  SMTP_PORT,
-  SMTP_SECURE,
-  SMTP_USER,
-  SMTP_PASS,
+  SENDGRID_API_KEY,
+  SENDGRID_TEMPLATE_ID,
   EMAIL_FROM,
+  SENDGRID_FROM_NAME,
   INTERNAL_ELIGIBILITY_EMAIL,
 } = process.env
-// Your internal email
 
-const transporter = nodemailer.createTransport({
-  host: SMTP_HOST,
-  port: Number(SMTP_PORT) || 587,
-  secure: SMTP_SECURE === 'true',
-  auth: SMTP_USER
-    ? {
-        user: SMTP_USER,
-        pass: SMTP_PASS,
-      }
-    : undefined,
-})
+// Fallback internal email
+const DEFAULT_INTERNAL_EMAIL = 'sanjuktha@skopekitchens.com'
 
-export const sendEligibilityEmails = async ({ submission, scoreResult, aiAnalysisSummary }) => {
-  const userEmail = submission.submittedByEmail
-  const internalEmail = INTERNAL_ELIGIBILITY_EMAIL
+// Basic safety check
+if (!SENDGRID_API_KEY) {
+  console.warn(
+    'WARNING: SENDGRID_API_KEY is not set. Emails will NOT be sent.'
+  )
+}
+
+if (!SENDGRID_TEMPLATE_ID) {
+  console.warn(
+    'WARNING: SENDGRID_TEMPLATE_ID is not set. Emails will NOT be sent.'
+  )
+}
+
+/**
+ * Low-level SendGrid sender using Dynamic Templates
+ */
+const sendViaSendGrid = async ({ to, dynamicData }) => {
+  if (!SENDGRID_API_KEY || !SENDGRID_TEMPLATE_ID || !to) return
+
+  const fromEmail = EMAIL_FROM || 'no-reply@skopekitchens.com'
+  const fromName = SENDGRID_FROM_NAME || 'Skope Kitchens'
+
+  const body = {
+    personalizations: [
+      {
+        to: [{ email: to }],
+        dynamic_template_data: dynamicData,
+      },
+    ],
+    from: {
+      email: fromEmail,
+      name: fromName,
+    },
+    template_id: SENDGRID_TEMPLATE_ID,
+  }
+
+  try {
+    const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${SENDGRID_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+
+    if (res.status !== 202) {
+      const errText = await res.text().catch(() => '')
+      console.error('SendGrid email failed:', res.status, errText)
+    } else {
+      console.log(`SendGrid email sent to ${to}`)
+    }
+  } catch (err) {
+    console.error('SendGrid email error:', err)
+  }
+}
+
+/**
+ * Public API: Send Eligibility Result Emails
+ */
+export const sendEligibilityEmails = async ({
+  submission,
+  scoreResult,
+  aiAnalysisSummary,
+}) => {
+  const userEmail = submission?.submittedByEmail
+  const internalEmail =
+    INTERNAL_ELIGIBILITY_EMAIL || DEFAULT_INTERNAL_EMAIL
 
   if (!userEmail && !internalEmail) {
-    console.warn('No recipient email configured for eligibility submission.')
+    console.warn('No recipient email configured.')
     return
   }
 
-  const { total_score_0_to_10, decision } = scoreResult
-  const brandName = submission.brandName
+  const { total_score_0_to_10, decision, section_scores } =
+    scoreResult || {}
 
-  const subjectBase = `Skope Kitchens Eligibility Result – ${brandName} (${total_score_0_to_10.toFixed(
-    2
-  )}/10, ${decision === 'MOVE_FORWARD' ? 'Approved' : 'Needs Review'})`
+  const brandName = submission?.brandName || 'Unknown Brand'
 
-  const summaryLines = [
-    `Brand Name: ${brandName}`,
-    `Score: ${total_score_0_to_10.toFixed(2)}/10`,
-    `Decision: ${decision === 'MOVE_FORWARD' ? 'APPROVED (>= 8.5)' : 'REVIEW (Below 8.5)'}`,
-    '',
-    'AI Analysis Summary:',
-    aiAnalysisSummary,
-    '',
-    'Key Inputs:',
-    `- Brand Strength: ${submission.brandStrength}`,
-    `- Social Media Engagement: ${submission.socialMediaEngagement}`,
-    `- DSP Ratings: ${submission.dspRatings}`,
-    `- B&M Delivery Sales per Day: ${submission.bmDeliverySales}`,
-    `- Delivery AOV: ${submission.deliveryAOV}`,
-    `- COGS Analysis: ${submission.cogsAnalysis}`,
-    `- Wastage Risk: ${submission.wastageRisk}`,
-    `- Number of Menu Items: ${submission.numberOfMenuItems}`,
-    `- Packaging Type: ${submission.packagingType}`,
-    `- Activation Opportunities: ${submission.activationOpportunities}`,
-    `- Domestic Opportunities: ${submission.domesticOpportunities}`,
-    `- Retrofitting Needed: ${submission.retrofittingNeeded}`,
-    `- Multiple Deliveries Needed: ${submission.multipleDeliveries}`,
-    `- Equipment Availability: ${submission.equipmentAvailability}`,
-  ]
+  const decisionLabel =
+    decision === 'MOVE_FORWARD'
+      ? 'Approved'
+      : 'Needs Review'
 
-  const textBody = summaryLines.join('\n')
-
-  const sendOne = async (to, isInternal = false) => {
-    if (!to) return
-    await transporter.sendMail({
-      from: EMAIL_FROM || SMTP_USER,
-      to,
-      subject: isInternal ? `[INTERNAL] ${subjectBase}` : subjectBase,
-      text: textBody,
-    })
+  const formatValue = (val) => {
+    if (Array.isArray(val)) return val.join(', ')
+    if (val === undefined || val === null || val === '') return 'Not provided'
+    return String(val)
   }
 
-  // Send to client
+  // Build dynamic template payload
+  const dynamicTemplateData = {
+    submittedBy: submission?.submittedByEmail,
+    brandName,
+    overallScore: total_score_0_to_10?.toFixed(2),
+    decision: decisionLabel,
+    aiAnalysisSummary,
+
+    mappingScore: ((section_scores?.mapping?.normalized || 0) * 100).toFixed(1),
+    operatingScore: ((section_scores?.operating?.normalized || 0) * 100).toFixed(1),
+    expansionScore: ((section_scores?.expansion?.normalized || 0) * 100).toFixed(1),
+    specialScore: ((section_scores?.special_conditions?.normalized || 0) * 100).toFixed(1),
+
+    locationMapping: formatValue(submission?.locationMapping),
+    brandStrength: formatValue(submission?.brandStrength),
+    socialMedia: formatValue(submission?.socialMediaEngagement),
+    swiggyRating: formatValue(submission?.swiggyRating),
+    zomatoRating: formatValue(submission?.zomatoRating),
+    dspRate: formatValue(submission?.dspRatePercent),
+    dspRateType: formatValue(submission?.dspRateType),
+    dailySales: formatValue(submission?.bmDeliverySales),
+    deliveryAov: formatValue(submission?.deliveryAOV),
+    cogs: formatValue(submission?.cogsAnalysis),
+    menuItems: formatValue(submission?.numberOfMenuItems),
+    packagingType: formatValue(submission?.packagingType),
+
+    activationOpportunities: formatValue(submission?.activationOpportunities),
+    domesticOpportunities: formatValue(submission?.domesticOpportunities),
+    marketingCommitment: formatValue(submission?.dspMarketingCommitment),
+  }
+
+  // Send to brand / client
   if (userEmail) {
-    await sendOne(userEmail, false)
+    await sendViaSendGrid({
+      to: userEmail,
+      dynamicData: dynamicTemplateData,
+    })
   }
 
   // Send to internal team
   if (internalEmail) {
-    await sendOne(internalEmail, true)
+    await sendViaSendGrid({
+      to: internalEmail,
+      dynamicData: dynamicTemplateData,
+    })
   }
 }
-
-
